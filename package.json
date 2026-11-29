@@ -1,0 +1,9 @@
+{
+  "name": "papeleo-notary-assistant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-bundle.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
