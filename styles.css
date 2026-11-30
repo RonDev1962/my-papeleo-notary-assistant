@@ -42,3 +42,40 @@
 .fee-approval{display:flex!important;align-items:flex-start;gap:9px;font-weight:400;font-size:11px;margin:16px 0}
 .fee-approval input{flex:none;margin-top:3px}.fee-approval span{min-width:0}
 @media(max-width:720px){.certificate-row .two-fields{grid-template-columns:1fr}.certificate-row select{font-size:16px}}
+/* Service pricing release: readable forms, transaction events and printable estimates. */
+.quote-input label,.settings-panel label,.quote-input .fee-approval,.quote-input .field-note,.quote-input .rule-footnote{font-size:14px;line-height:1.5}
+.quote-input input:not([type=checkbox]),.quote-input select,.settings-panel input:not([type=checkbox]),.settings-panel select{font-size:16px;min-height:44px;max-width:100%}
+.quote-input label small,.settings-panel label small,.quote-input .small-text{font-size:13px;line-height:1.5}
+.quote-input h3{font-size:18px}.quote-input h4{font-size:16px;margin:22px 0 8px}
+.quote-input .notice p,.quote-input .appointment-policies p,.quote-input .tax-review p{font-size:14px;line-height:1.6}
+.quote-input .fee-approval{align-items:flex-start;margin:18px 0}.quote-input .fee-approval input{flex:0 0 auto;margin-top:4px}
+.expense-row{border:1px solid var(--border,#ded6e6);border-radius:12px;padding:16px;margin:12px 0;background:var(--surface-2)}
+.expense-row .panel-heading{margin-bottom:14px}.expense-row .two-fields{gap:16px}
+.tax-review,.appointment-policies{border:1px solid var(--border,#ded6e6);border-radius:12px;padding:16px;margin:18px 0;background:var(--surface-2)}
+.tax-review summary,.appointment-policies summary{cursor:pointer;font-size:14px;font-weight:700;line-height:1.5}
+.tax-review summary:focus-visible,.appointment-policies summary:focus-visible{outline:3px solid #aa7c11;outline-offset:4px}
+.tax-review[open] summary,.appointment-policies[open] summary{margin-bottom:14px}
+.quote-warnings{border-left:3px solid #aa7c11;padding:12px 14px;background:#302718;margin:18px 0;font-size:14px;line-height:1.5}
+.quote-warnings p{margin:8px 0 0}.quote-warnings strong{font-size:14px}
+.quote-result .line-item strong,.quote-result .line-item b,.quote-result .deposit span,.quote-result .deposit strong{font-size:14px}
+.quote-result .line-item small,.quote-result .deposit small,.quote-result .legal-note p{font-size:13px;line-height:1.5}
+.quote-result .estimate-amount span{font-size:13px;line-height:1.5}.quote-result .review-alert p{font-size:14px;line-height:1.5}
+.quote-actions{display:grid;gap:10px;margin-top:20px}.quote-actions .button{min-height:44px}
+.print-brand{display:none}
+@media(max-width:720px){.quote-input .two-fields{grid-template-columns:minmax(0,1fr)}.quote-input,.quote-result,.expense-row{min-width:0}.quote-input .notice,.quote-input .tax-review,.quote-input .appointment-policies{overflow-wrap:anywhere}.quote-result .estimate-amount strong{font-size:38px}}
+@media print{
+ @page{size:auto;margin:16mm}
+ body{background:#fff!important;color:#111!important;font-size:11pt}
+ .sidebar,.topbar,.contact-bar,footer,.page-title,.inline-note,.quote-input,#toast,#asset-dialog,.quote-actions{display:none!important}
+ .workspace,main,#main,.quote-layout,.quote-result,.panel.estimate{display:block!important;position:static!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;min-height:0!important}
+ .print-brand{display:flex;flex-direction:column;gap:6px;border-bottom:2px solid #4b0082;padding:0 0 16px;margin-bottom:22px}
+ .print-brand strong{font-size:18pt}.print-brand span{font-size:10pt}
+ .estimate-amount{padding:14px 0!important}.estimate-amount strong{font-size:30pt!important}
+ .line-item,.deposit,.quote-warnings,.legal-note{break-inside:avoid}
+ .line-items{overflow:visible!important}.quote-result .line-item strong,.quote-result .line-item b{font-size:11pt}
+ .quote-result .line-item small,.quote-result .deposit small,.quote-result .legal-note p{font-size:10pt}
+ .quote-result a{color:#222!important;text-decoration:none}.quote-result .icon{display:none!important}
+}
+
+.estimate-service{font-size:14px;line-height:1.5;margin:0 0 18px}.quote-warnings{color:#e4c586}.quote-warnings p{color:#d1b98d}
+@media print{:root{--text:#111;--muted:#444;--border:#ccc;color-scheme:light} .panel.estimate{background:white!important;color:#111!important}.estimate-amount strong,.estimate-amount small,.estimate-amount span,.quote-result .line-item small,.quote-result .line-item small span,.quote-result .legal-note strong,.quote-result p,.quote-result .eyebrow{color:#222!important}.deposit,.quote-warnings,.review-alert,.tag{background:#fafafa!important;color:#222!important;border-color:#999!important}.deposit small{color:#333!important}}

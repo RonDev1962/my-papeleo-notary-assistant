@@ -1,73 +1,104 @@
 # My Papeleo Notary Assistant
 
-A browser-based command center for Papeleo Notary & Services. The Texas fee update is based on the review of commit `1fa93815ae8ba96cc4ac44a674f368ee3e96a3e5`. Texas source review date: November 28, 2026.
+A static, browser-based quote and appointment assistant for Papeleo Notary & Services. This prepared service release uses **settings schema 4**, based on commit `b5b573d1e06ffc4a21f43664cba581df100d2d77`. Business prices implement the owner's reviewed choices; they are distinct from Texas statutory notarial limits.
 
-## Hosting
+## Public site and setup
 
-Public site: https://rondev1962.github.io/my-papeleo-notary-assistant/
+Public URL: [rondev1962.github.io/my-papeleo-notary-assistant](https://rondev1962.github.io/my-papeleo-notary-assistant/).
 
-GitHub Pages publishes `main` at `/(root)`. No custom domain is configured. The business website at http://www.papeleotx.com is separate.
+GitHub Pages publishes `main` at `/(root)`. The business website at [papeleotx.com](http://www.papeleotx.com) is separate. Publication and live verification of this release are recorded in the release handoff; preview acceptance alone does not establish deployment.
 
-The repository contains a static, browser-only quote assistant. It has no AI API, analytics, client-document uploads, payment collection, notary journal or synchronized customer database. Reusable settings save locally only when Save settings is clicked. Working quote inputs clear on reload.
-
-## Fee behavior
-
-Each quote row represents one actual notarial certificate or act, rather than one document. An act begins unselected. Identify it from the actual wording chosen by the signer, document preparer or receiving agency; the calculator does not choose a legal certificate for a client.
-
-| Item | Default and unit |
-| --- | --- |
-| Acknowledgment | $10 first signature; $1 per additional signature in the same acknowledgment certificate |
-| One-person oath or jurat | $10 for the act, including its certificate and seal |
-| Online fee | $25 per supported online notarization, separately itemized |
-| Hourly notarial charges / platform or technology extras | Removed from fee calculations and settings |
-| White Settlement travel | No base travel fee, additional-mileage charge or travel deposit inside White Settlement, TX city limits |
-| Travel outside White Settlement | $30 separate round-trip business-service rate, included only after scope, fee basis, terms and advance-agreement review |
-| Travel deposit outside White Settlement | $30 credited to an included $30 travel charge, never added twice or shown without travel |
-| Extra mileage outside White Settlement | Explicit agreed amount beyond 15 miles; optional $0.76 per manually entered extra mile; no automatic outbound/return inference |
-| Service radius outside White Settlement | 15 miles included in base travel; beyond 35 miles, manual availability/pricing review |
-| Separately supplied document witnesses | $45 per supplied witness only after distinct-service/fee-basis review and advance agreement |
-| Cancellation / late / no-show | $0; disabled pending a separately reviewed policy |
-| Estate/custom services, other act types and IPEN | Manual scope and pricing; no invented notarial subtotal |
-
-The $10/$1/$25 figures are ceilings for the supported fee units, not required prices. Lower rates, including zero, remain valid. The SOS examples are $35 for one ordinary acknowledgment online; $36 for two signatures in the same acknowledgment; and $70 for separate single-signature certificates. Charging $25 online only once per session can be a voluntary lower price. Moving to $25 per supported notarization is a pricing-model change, not a requirement to charge the maximum. For example, a $12.50 online rate across two separate $10 certificates yields $45 total.
-
-The White Settlement waiver is an explicit business instruction. Select the actual city-limit zone; distance, ZIP code and mailing-city wording do not establish eligibility. The engine ignores stale travel, extra-mileage and deposit inputs inside that zone. Switching zones clears old mileage and travel approval. It does not waive ordinary notarial fees or a separately reviewed supplied-witness service.
-
-Travel, witness, and appointment-policy treatment above is conservative product policy. It is not a determination that all separate service fees are prohibited, nor a finding that the listed business rates are authorized Texas notarial fees. A review checkbox is not legal clearance; the operator must establish the actual distinct service and fee basis. Unreviewed charges are excluded from the internal subtotal and prevent copying a client estimate. Client-provided witnesses are not charged as supplied witnesses.
-
-A planned row is an estimate only. A row marked not completed earns no ordinary or online fee. Single-person oaths/jurats are supported; multi-person jurats remain manual rather than applying the acknowledgment $1 rule. Copies, copy certifications, depositions and protests require their own fee analysis. Manual services do not create a billable notarization simply because a service is selected.
-
-## Sources and limits
-
-- [Texas Government Code Chapter 406, including 406.024 and 406.111](https://tcss.legis.texas.gov/Docs/GV/htm/GV.406.htm)
-- [Texas SOS online educational fee examples](https://www.sos.state.tx.us/statdoc/online-np-educational.shtml)
-- [Texas SOS online-notary transcript: platform surcharge and receipt guidance](https://www.sos.state.tx.us/statdoc/transcripts/ONV1WhatisanOnline%20Notary-CC.pdf)
-- [Texas Government Code Chapter 603: fee posting, recording and itemized bills](https://tcss.legis.texas.gov/Docs/GV/htm/GV.603.htm)
-- [IRS standard mileage rates](https://www.irs.gov/tax-professionals/standard-mileage-rates)
-
-The $0.76 mileage benchmark applies to July-December 2026. It is a tax benchmark, not a mandated customer charge or a Texas notarial fee. Rates do not update automatically.
-
-An estimate is not a payment receipt, fee book or notary journal. Be prepared to provide a signed, itemized bill before collecting fees and record fees charged. Provide the itemized receipt for actual services/payment. The assistant does not automate those duties or certify that an act, witness arrangement, cancellation policy or separate-service charge is lawful. Custom policies and templates must be reviewed for stale wording before reuse.
-
-## Saved-settings migration
-
-The existing browser key is retained. Schema 1/2 settings migrate to schema 3 in memory; nothing is saved until the user explicitly clicks Save settings. Brand details and valid custom rates/templates are preserved. Zero rates stay zero. Legacy hourly, platform, technology and minimum-billing fields are removed; cancellation, late and no-show rates become zero. A legacy statutory rate outside the supported cap becomes $0 with a review notice rather than producing an overcharge. Known obsolete default policy text is replaced. Saved custom text is retained for review and receives an explicit White Settlement travel-waiver policy notice.
-
-The UI and calculation engine validate supported rate ceilings independently of HTML controls. Invalid current settings fall back to safe defaults with a visible warning. Per-quote travel/witness approvals clear after relevant quantity, price, location, mode or settings changes. Unknown acts and manual services cannot be exported as complete quotes. No fee-limit adjustment is inferred from inflation or future IRS rates.
-
-## Build and QA
-
-Node.js 18 or later is recommended. No package installation or network access is required for these commands:
+Use Node.js 18 or later. No dependencies need to be installed:
 
 ```sh
 npm run build
 npm test
 ```
 
-`index.html` loads `app.bundle.js`, not the source modules. The build script includes `fee-policy.js`, `defaults.js`, `engine.js` and `app.js`, then updates the bundle/style cache revision in the HTML. Always rebuild after editing a source module or stylesheet.
+The page loads `app.bundle.js`. The build combines `fee-policy.js`, `defaults.js`, `engine.js` and `app.js`, and updates the HTML cache revision for the bundle and stylesheet. Rebuild after changing a source module or stylesheet; serve the folder with a static HTTP server for browser checks.
 
-The automated suite contains 64 checks: 47 calculation/settings cases and 17 tests exercising the shipped bundle with simulated DOM/storage/event surfaces. It covers all three SOS examples, same-document separate certificates, zero/below-cap rates, refused/failed acts, unresolved/manual cases, invalid settings, migration, separate-service agreement resets, deposit arithmetic, mileage, and the White Settlement waiver. These are automated logic checks; they do not constitute live deployment or visual browser/device acceptance.
+Settings save in the current browser only when **Save settings** is selected. Quote inputs clear on reload. There is no AI API, client-document upload, payment collection, synchronized customer database or notary journal. Copying text does not send it to anyone.
 
-Before future releases, run the automated suite and browser acceptance for desktop/narrow layouts, keyboard access, copying, and saved-settings migration. Rebuild the bundle and confirm its cache revision is served after publication. See RELEASE-QA.md for the checks and limitations of this release.
+## Seven services
 
-Contact details and visual branding are retained as they appeared in the audited repository. The fee update does not independently verify those business details.
+| Service | Scope and default pricing |
+| --- | --- |
+| Mobile Notary | In-person paper notarization; actual certificate/act fees plus applicable separately reviewed travel and supplied-witness services. |
+| Remote Online Notary (RON) | Actual certificate/act fees plus the online fee per supported notarization. After-hours service is RON only, with no hourly or after-hours surcharge. |
+| Estate Document Notarization | Actual supported acts on client/attorney-prepared documents; mobile, RON or IPEN when the document category permits. No invented estate-package price. |
+| In-Person Electronic Notarization (IPEN) | Physical presence; ordinary act fees and applicable travel, with no RON supplement. |
+| I-9 Authorized Representative | **$60 per employer-authorized assignment**, office/drop-off or mobile. Not a notarization; no notarial seal, act fee or RON fee. |
+| Apostille Facilitation | **$175 initial deposit** toward a transaction-based final invoice, office/drop-off or mobile. Not a full price or per-document government charge. |
+| Document Services | **$1.50 per single-sided B&W printed page**; **$5 per scanning assignment**, including a flash drive supplied by **Papeleo Solutions LLC**. Office/drop-off or mobile. |
+
+Printing/scanning may accompany other services. Standalone Document Services needs at least one page or assignment. Commercial printing is distinct from copies of official notary records. Loan-signing pricing is not included; those assignments are coordinated separately through signing services. Custom services require separately reviewed scope and pricing.
+
+### Supported notarial units
+
+Each row means one certificate or act, not an assumed fee for each document. Identify the act from the supplied certificate wording; the app does not choose legal certificates for a client.
+
+| Unit | Default / enforced ceiling |
+| --- | --- |
+| Acknowledgment, first signature | $10 |
+| Additional signature in the same acknowledgment | $1 |
+| One-person oath/jurat, including certificate and seal | $10 |
+| Additional online fee per supported notarization | $25 |
+
+Lower rates, including zero, are valid. Texas SOS examples are **$35** for one online acknowledgment, **$36** for two signatures in the same acknowledgment, and **$70** for separate single-signature certificates. A lower session price can be a voluntary discount; the law does not require charging the maximum. Hourly, platform, technology and extra session surcharges are not calculated.
+
+Planned acts are estimates. A not-completed act earns no notarial or RON fee. Unsupported acts, multi-person jurats, depositions, protests and copy/copy-certification questions require separate review. The acknowledgment additional-signature rule is not a jurat formula.
+
+Estate calculations use actual acts without a package price. The app restricts wills, codicils and testamentary-trust selections to mobile paper appointments as a conservative document/mode guardrail. Self-proving affidavits and unclear or mixed scope require specific review; acts and witnesses are not inferred. No document drafting or legal advice is provided.
+
+## Travel and business policies
+
+| Setting | Current default and behavior |
+| --- | --- |
+| Inside White Settlement city limits | **No base travel, extra-mileage charge or travel deposit** for applicable physical services. |
+| Outside White Settlement | $30 separately agreed round-trip travel; **10-mile included radius**, **40-mile maximum**. |
+| Extra mileage | Beyond 10 miles, an explicit agreed amount is required, including $0 if waived. Optional $0.76 helper rate per manually entered extra mile; no outbound/return inference. |
+| Travel deposit | $30 toward included travel, never added twice. None in White Settlement, office or RON mode. |
+| Supplied document witness | $45 per separately supplied witness after scope, fee-basis and advance-agreement review. Client-supplied witnesses are not billed. |
+| Cancellation / late arrival / no-show | $20 / $20 / $25 conditional policies; **never automatically added, repeated or stacked**. |
+
+White Settlement means actual city limits, not ZIP code, mailing-city wording or distance alone. The waiver does not waive notarial/service fees or the apostille deposit. Stale mileage/travel inputs cannot defeat it. Beyond 40 miles requires manual availability/pricing review. Relevant changes clear stale approvals.
+
+These are owner-selected business rates, not Texas-set notarial fees. Agreement or a checkbox does not authorize exceeding a statutory cap or establish that every additional charge is lawful. Establish the distinct service and fee basis. Legacy cancellation-window and late-minute settings are informational; they create no automatic trigger or recurring charge. The $0.76 mileage helper is an owner-selected business rate, not a mandated customer rate. Rates do not update automatically.
+
+## Apostille costs, deposits and balance
+
+The final price depends on needed transaction events. Enter the agreed facilitation service amount, **if any**, actual government fees and postage, and required shipping, copying, translation or other documented expenses. Use printing/scanning quantities for those services. Enter each amount once; no full service price, government fee or markup is invented. Blank means unknown; explicit $0 means no charge.
+
+The facilitator/notary pays applicable government, transaction and postage expenses upfront; the client reimburses them on the final invoice. Until all needed events and amounts are complete and reviewed, the output is an **initial deposit request**, with no final total or remaining service balance. The standard request is $175 less the actual apostille deposit received.
+
+After cost and tax review, the actual apostille deposit received is credited **once**. The remaining balance is payable **on completion before delivery** of the apostilled document. Example: $200 agreed service + $15 government fees + $10 postage + $60 translation = $285; a recorded $175 deposit leaves $110 after completed tax review. Overpayment requires reconciliation. A total below the standard deposit limits further requests to the unpaid amount.
+
+A separately requested travel deposit is distinct. Any travel payment actually received must be reconciled separately; this app is not a payment ledger and must not cause double credit.
+
+## Tax, copying and records
+
+Actual notarial and online-notarial fee lines are excluded from sales tax. For applicable non-notarial charges, enter a reviewed dollar amount or document an exemption. The app does not infer a local rate or determine taxability of every combined service or reimbursement.
+
+Printing, scanning or apostille charges without completed tax review produce a clearly labeled **pre-tax estimate**, not a final tax-inclusive amount due. An apostille pre-tax estimate shows the received deposit but leaves the final balance unset. Relevant quantity, cost and charge-approval changes invalidate prior tax review.
+
+Copy and Print / save PDF reject invalid or incomplete scope. Clearly labeled pre-tax estimates and initial deposit requests may be shared. Estimates do not replace signed itemized bills, receipts, fee books, final invoices or the notary journal. Follow SOS fee-posting, recordkeeping and itemized-bill/receipt guidance outside this tool.
+
+## Migration to schema 4
+
+Schemas 1/2/3 migrate **in memory**, retaining the existing browser storage key; nothing is written until Save settings. Valid lower/zero statutory rates, brand details, custom service names, templates and genuinely custom business settings remain for review. Invalid/above-cap legacy statutory rates become $0 with a notice. Retired hourly/platform/minimum-billing fields are removed.
+
+Recognized old stock radii change from 15/35 to 10/40 miles, and recognized stock appointment-policy amounts change to $20/$20/$25. New prices and missing built-ins are added; stable built-in IDs and calculation types are reconciled; duplicate IDs are removed. Known obsolete default policy text is replaced. Custom wording remains with review notices and the White Settlement waiver. A custom value identical to an old default cannot be distinguished from that default: review all migrated settings before saving.
+
+Invalid current settings fall back to defaults with a visible warning. The engine enforces supported caps independently of HTML. Review preserved custom policies/templates before reuse; future legal/rate changes require a deliberate update.
+
+## Official sources and verification
+
+- [Texas Government Code §§406.024 and 406.111](https://tcss.legis.texas.gov/Docs/GV/htm/GV.406.htm): supported notarial fee limits.
+- [Texas SOS online examples](https://www.sos.state.tx.us/statdoc/online-np-educational.shtml), [online-notary transcript](https://www.sos.state.tx.us/statdoc/transcripts/ONV1WhatisanOnline%20Notary-CC.pdf), [general educational guidance](https://www.sos.state.tx.us/statdoc/edinfo.shtml) and [FAQs](https://www.sos.state.tx.us/statdoc/faqs2300.shtml).
+- [Texas SOS apostille requests](https://www.sos.state.tx.us/statdoc/request.shtml).
+- [Texas Comptroller taxable services](https://comptroller.texas.gov/taxes/publications/96-259.php) and [data processing](https://comptroller.texas.gov/taxes/publications/94-127.php).
+- [USCIS Form I-9 Section 2 instructions](https://www.uscis.gov/i-9-central/completing-form-i-9/completing-section-2-employer-review-and-attestation).
+
+Supported statutory limits are requirements. Owner-set business prices and conservative product guardrails are separately identified; they are not legal approval of every ancillary charge, contract term, tax treatment or document/mode combination.
+
+The suite passes **115 tests: 86 engine/settings and 29 shipped-bundle UI checks**. UI tests use simulated browser surfaces. See [RELEASE-QA.md](RELEASE-QA.md) for actual desktop Chrome results and unverified areas. Preview QA does not establish live deployment or compliance of a particular transaction.
