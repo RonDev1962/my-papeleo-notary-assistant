@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const files=['fee-policy.js','defaults.js','engine.js','app.js'];
+const files=['fee-policy.js','quote-language.js','defaults.js','engine.js','app.js'];
 const parts=[];
 for(const file of files){
  const source=await readFile(path.join(root,file),'utf8');

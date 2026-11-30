@@ -79,3 +79,23 @@
 
 .estimate-service{font-size:14px;line-height:1.5;margin:0 0 18px}.quote-warnings{color:#e4c586}.quote-warnings p{color:#d1b98d}
 @media print{:root{--text:#111;--muted:#444;--border:#ccc;color-scheme:light} .panel.estimate{background:white!important;color:#111!important}.estimate-amount strong,.estimate-amount small,.estimate-amount span,.quote-result .line-item small,.quote-result .line-item small span,.quote-result .legal-note strong,.quote-result p,.quote-result .eyebrow{color:#222!important}.deposit,.quote-warnings,.review-alert,.tag{background:#fafafa!important;color:#222!important;border-color:#999!important}.deposit small{color:#333!important}}
+
+/* Custom act pricing, bilingual client output, packages, discounts and tax. */
+.document-names{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:0 0 18px}
+.custom-act-fields,.package-scope{padding:16px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);margin:18px 0}
+.custom-act-fields>label,.package-scope>label{margin:16px 0}.package-scope h4{margin-top:0}.package-scope p{font-size:14px;line-height:1.6}
+.discount-review{border:1px solid var(--border);border-radius:12px;padding:16px;margin:18px 0;background:var(--surface-2)}
+.discount-review summary{cursor:pointer;font-size:14px;font-weight:700}.discount-review label{margin-top:16px}
+.discount-code-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;align-items:end;margin:16px 0}
+#tax-line-classifications label{margin:14px 0}.tax-review>label{margin:16px 0}
+.package-summary{padding:16px;border:1px solid #66512b;border-radius:10px;background:#2d271c;margin:18px 0;font-size:14px;color:#e5ce9b}.package-summary p{font-size:13px;color:#cbbb9a;margin:8px 0 0}
+.discount-line strong,.discount-line>b{color:#c7dfc7}.client-quote{margin-top:28px;max-width:1100px;scroll-margin-top:20px}.client-quote-text{font:16px/1.65 Arial,Helvetica,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;margin:0;color:var(--text)}
+.client-quote .panel-heading{padding-bottom:20px;border-bottom:1px solid var(--border);margin-bottom:24px}
+.quote-input .button,.quote-result .button{font-size:14px}.quote-input summary{min-height:24px}
+@media(max-width:720px){.document-names{grid-template-columns:minmax(0,1fr)}.discount-code-row{grid-template-columns:minmax(0,1fr) 100px auto;gap:8px}.custom-act-fields,.package-scope{padding:12px}.client-quote{padding:18px}.client-quote-text{font-size:16px}}
+@media print{
+ .quote-layout,.quote-result,.quote-input,.screen-only,#main>.page-title,#main>.inline-note{display:none!important}
+ #client-quote-preview{display:block!important;background:#fff!important;color:#111!important;border:0!important;padding:0!important;margin:0!important;width:auto!important;max-width:none!important;box-shadow:none!important}
+ .client-quote-text{font:11pt/1.45 Arial,Helvetica,sans-serif!important;color:#111!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important}
+ .client-quote .panel-heading{display:none!important}
+}
