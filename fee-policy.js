@@ -2,15 +2,32 @@
 // https://tcss.legis.texas.gov/Docs/GV/htm/GV.406.htm#406.024
 // https://www.sos.state.tx.us/statdoc/online-np-educational.shtml
 export const TX_FEE_CAPS=Object.freeze({act:10,additional:1,ron:25});
+export const TX_TAX_RATE_MAX=8.25;
+// Units refer to the reviewed act, never automatically to the document title.
+export const OTHER_ACT_BASES=Object.freeze({
+ acknowledgment:Object.freeze({label:'Acknowledgment / proof',labelEs:'Reconocimiento / prueba',cap:10,unit:'first signature',ron:true}),
+ jurat:Object.freeze({label:'One-person oath / jurat',labelEs:'Juramento / acta de juramento de una persona',cap:10,unit:'one-principal oath / jurat',ron:true}),
+ certificate:Object.freeze({label:'Certificate under seal',labelEs:'Certificado bajo sello',cap:10,unit:'certificate under seal',ron:true}),
+ record_copy:Object.freeze({label:'Copy of records in the Notary Public office',labelEs:'Copia de registros de la oficina del Notary Public',cap:1,unit:'page of office records',ron:false}),
+ deposition:Object.freeze({label:'Deposition testimony',labelEs:'Testimonio de deposición',cap:1,unit:'reviewed 100-word billing unit',ron:false}),
+ deposition_oath:Object.freeze({label:'Deposition-witness oath',labelEs:'Juramento del testigo de una deposición',cap:10,unit:'deposition-witness oath',ron:true}),
+ protest:Object.freeze({label:'Bill or note protest',labelEs:'Protesto de letra o pagaré',cap:4,unit:'bill or note protest',ron:false}),
+ protest_notice:Object.freeze({label:'Notice of protest',labelEs:'Aviso de protesto',cap:1,unit:'notice of protest',ron:false}),
+ protest_other:Object.freeze({label:'Protest in other cases',labelEs:'Protesto en otros casos',cap:4,unit:'other protest',ron:false}),
+ protest_certificate:Object.freeze({label:'Protest certificate and seal',labelEs:'Certificado y sello de protesto',cap:4,unit:'protest certificate and seal',ron:false}),
+ other_authorized:Object.freeze({label:'Other authorized notarial act',labelEs:'Otro acto de notarización autorizado',cap:10,unit:'other authorized notarial act',ron:true})
+});
+export const OTHER_FEE_BASES=OTHER_ACT_BASES;
 export const RETIRED_FEE_KEYS=Object.freeze(['ronHour','mobileHour','ronTech','minimumMinutes']);
 const modesByService=Object.freeze({mobile:['mobile'],online:['online'],estate:['mobile','online','ipen'],ipen:['ipen'],i9:['office','mobile'],apostille:['office','mobile'],documents:['office','mobile'],manual:['office','mobile']});
-export const serviceModes=kind=>[...(modesByService[kind]||[])];
+export const serviceModes=kind=>Object.hasOwn(modesByService,kind)?[...modesByService[kind]]:[];
 export const isNotarialService=kind=>['mobile','online','estate','ipen'].includes(kind);
-const currencyKeys=['act','additional','ron','travel','witness','mileage','deposit','cancellation','late','noShow','printing','scanning','i9','apostilleDeposit'];
+const currencyKeys=['act','additional','ron','travel','witness','mileage','deposit','cancellation','late','noShow','printing','scanning','i9','apostilleDeposit','estateIndividual','estateAttorney'];
 export const isMoney=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100000&&Math.abs(value*100-Math.round(value*100))<1e-7;
+export const isPercentage=(value,max=100)=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=max&&Math.abs(value*1000-Math.round(value*1000))<1e-7;
 export function validateFeeSettings(settings){
  const errors=[];
- if(settings?.version!==4||!settings.fees)return ['Fee settings require the version 4 service review.'];
+ if(settings?.version!==5||!settings.fees)return ['Fee settings require the version 5 service review.'];
  if(!['texas','tx'].includes(String(settings.brand?.state||'').trim().toLowerCase()))errors.push('This calculator supports Texas fee rules only.');
  const fees=settings.fees;
  for(const key of currencyKeys)if(!isMoney(fees[key]))errors.push(`${key} must be a nonnegative dollar amount with at most two decimal places.`);
@@ -20,6 +37,17 @@ export function validateFeeSettings(settings){
  if(fees.maxRadius<fees.includedRadius)errors.push('Maximum radius cannot be smaller than included radius.');
  if(fees.deposit>fees.travel)errors.push('Travel deposit cannot exceed the base travel charge.');
  for(const key of ['lateMinutes','cancellationWindow'])if(!Number.isInteger(fees[key])||fees[key]<1||fees[key]>1440)errors.push(`${key} must be a whole number between 1 and 1,440 minutes.`);
+ if(!isPercentage(settings.tax?.ratePercent,TX_TAX_RATE_MAX))errors.push('The Texas tax-rate preset must be between 0% and 8.25%, with at most three decimal places.');
+ if(!isPercentage(settings.discounts?.aaPercent))errors.push('The AA discount preset must be between 0% and 100%, with at most three decimal places.');
+ if(!Array.isArray(settings.discounts?.codes)||settings.discounts.codes.length>100)errors.push('Discount code presets must be an array of at most 100 entries.');
+ else{
+  const seen=new Set();
+  for(const preset of settings.discounts.codes){
+   const code=typeof preset?.code==='string'?preset.code.trim():'';
+   if(!code||code.length>100||seen.has(code.toUpperCase())||!isPercentage(preset?.percent))errors.push('Each discount preset needs a unique code and a percentage between 0% and 100%.');
+   seen.add(code.toUpperCase());
+  }
+ }
  // Policy event amounts are stored separately; no policy charge is added to a quote.
  return [...new Set(errors)];
 }
