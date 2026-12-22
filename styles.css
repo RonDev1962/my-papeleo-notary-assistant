@@ -99,3 +99,15 @@
  .client-quote-text{font:11pt/1.45 Arial,Helvetica,sans-serif!important;color:#111!important;white-space:pre-wrap!important;overflow:visible!important;overflow-wrap:anywhere!important}
  .client-quote .panel-heading{display:none!important}
 }
+
+.catalog-settings,.reporting-summary{border:1px solid var(--border);border-radius:10px;padding:18px;margin:18px 0;background:#211a29}
+.catalog-settings summary,.reporting-summary summary{font-weight:600;font-size:16px;line-height:1.5;cursor:pointer;min-height:28px}
+.catalog-settings[open] summary{margin-bottom:18px}
+.reporting-summary dl{margin:16px 0}.reporting-summary dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid #46384f;font-size:14px}
+.reporting-summary dt{color:#ded0e8}.reporting-summary dd{margin:0;white-space:nowrap;color:#fff1d2;font-variant-numeric:tabular-nums}
+.reporting-summary p,.reporting-note p{font-size:14px;line-height:1.6;color:#d0c0dc}.reporting-summary .button{margin-top:8px}
+.pro-bono{padding:16px;border:1px solid #9a7b44;border-radius:9px;background:#302718}
+:focus-visible{outline:3px solid #e1b953;outline-offset:4px}
+.settings-tabs button,.discount-review summary,.catalog-settings summary,.reporting-summary summary{scroll-margin:100px 0}
+@media(max-width:720px){.catalog-settings,.reporting-summary{padding:14px}.reporting-summary dl>div{flex-wrap:wrap;gap:5px}.reporting-summary dd{margin-left:auto}.catalog-settings .settings-grid{gap:18px}.quote-input .two-fields{grid-template-columns:minmax(0,1fr)}}
+@media print{.reporting-summary,.reporting-note{display:none!important}}

@@ -1,6 +1,7 @@
+// Legacy v5 compatibility regression; current v6 behavior is covered in pricing-2027.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,migrateSettings} from '../defaults.js';
+import {defaults,migrateSettings} from './fixtures/v5-defaults.js';
 import {calculateQuote,quoteText,mileageAmount} from '../engine.js';
 import {validateFeeSettings} from '../fee-policy.js';
 const settings=()=>structuredClone(defaults);
@@ -59,3 +60,4 @@ test('Q45 Unknown mobile travel zone is unresolved and cannot imply the waiver',
 test('Q46 White Settlement witness service is distinct from waived travel',()=>{const r=result(mobile({travelZone:'white-settlement',witnesses:1,witnessReviewed:true}));success(r,5500);assert.equal(r.deposit,null);assert.ok(r.lines.filter(x=>x.category==='service').every(x=>x.label.includes('witness')));});
 
 test('Q47 Zero-rate witness line does not falsely attest review or agreement',()=>{const s=settings();s.fees.witness=0;const input=base({witnesses:1,witnessReviewed:false});const r=result(input,s);success(r,3500);const witness=r.lines.find(line=>line.category==='service');assert.equal(witness.amount,0);assert.match(witness.detail,/No witness service fee charged/);assert.doesNotMatch(witness.detail,/reviewed|agreed in advance/);assert.match(quoteText(r,input,s),/No witness service fee charged/);});
+

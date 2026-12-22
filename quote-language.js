@@ -18,7 +18,7 @@ export const TEXAS_FEE_SCHEDULE=Object.freeze([
 ].map(item=>Object.freeze(item)));
 export const getQuoteLanguage=value=>value==='es'?'es':'en';
 export const localizedText=(language,en,es)=>language==='es'?es:en;
-const builtinNames={mobile:'Notarización móvil',ron:'Notarización remota en línea',estate:'Notarización de documentos patrimoniales',ipen:'Notarización electrónica presencial (IPEN)',i9:'Representante autorizado para el Formulario I-9',apostille:'Facilitación de apostillas',documents:'Servicios de documentos'};
+const builtinNames={mobile:'Notarización móvil',ron:'Notarización remota en línea',estate:'Notarización de documentos patrimoniales',loan:'Firma de documentos de préstamo',catalog:'Mensajería y traducción',ipen:'Notarización electrónica presencial (IPEN)',i9:'Representante autorizado para el Formulario I-9',apostille:'Facilitación de apostillas',documents:'Servicios de documentos'};
 export function localizedServiceName(service,language){
  if(language!=='es')return service?.name||'';
  return service?.nameEs||builtinNames[service?.id]||service?.name||'';
@@ -26,3 +26,4 @@ export function localizedServiceName(service,language){
 export function bilingualFeeNotice(){
  return [ENGLISH_NOTICE,SPANISH_NOTICE,'','Texas maximum notarial fees / Honorarios máximos por actos de notarización en Texas',...TEXAS_FEE_SCHEDULE.map(item=>`${item.en}: ${item.feeEn}.\n${item.es}: ${item.feeEs}.`),'These are maximum fees. A lower fee or no fee may be charged. Other business services are itemized separately.','Estos son honorarios máximos. Se puede cobrar menos o no cobrar. Los demás servicios comerciales se detallan por separado.'].join('\n');
 }
+

@@ -1,6 +1,7 @@
+// Legacy v5 compatibility regression; current v6 behavior is covered in pricing-2027.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,migrateSettings} from '../defaults.js';
+import {defaults,migrateSettings} from './fixtures/v5-defaults.js';
 import {calculateQuote,quoteText} from '../engine.js';
 import {serviceModes,isNotarialService,validateFeeSettings} from '../fee-policy.js';
 const settings=()=>structuredClone(defaults);
@@ -50,3 +51,4 @@ test('S36 Schema-three migration updates known old defaults and reconciles built
 test('S37 Genuine custom business values survive migration with a visible review notice',()=>{const old=settings();old.version=3;Object.assign(old.fees,{includedRadius:12,maxRadius:50,cancellation:15,late:10,noShow:35,printing:2,scanning:7});old.policies.cancellation='My custom cancellation policy';const m=migrateSettings(old);for(const [key,value] of Object.entries({includedRadius:12,maxRadius:50,cancellation:15,late:10,noShow:35,printing:2,scanning:7}))assert.equal(m.fees[key],value);assert.equal(m.policies.cancellation,'My custom cancellation policy');assert.match(m.feeReviewNotice,/Custom includedRadius value 12 preserved/);assert.match(m.feeReviewNotice,/custom policy\/template wording/);});
 test('S38 Duplicate service IDs are reconciled once and repeated migration is idempotent',()=>{const old=settings();old.version=3;old.services.push({...old.services[2]});const m=migrateSettings(old);assert.equal(m.services.filter(s=>s.id==='estate').length,1);assert.equal(m.services.length,7);assert.match(m.feeReviewNotice,/duplicate/);assert.deepEqual(migrateSettings(m),m);});
 test('S39 Invalid new business rates and out-of-cap statutory rates fail engine validation',()=>{for(const [key,value] of [['printing',-1],['scanning',1.005],['i9',NaN],['apostilleDeposit','175'],['ron',25.01]]){const s=settings();s.fees[key]=value;const r=q({},s);assert.ok(r.errors.length);assert.equal(r.total,0);}});
+

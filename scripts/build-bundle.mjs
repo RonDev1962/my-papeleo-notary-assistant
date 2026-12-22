@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const files=['fee-policy.js','quote-language.js','defaults.js','engine.js','app.js'];
+const files=['pricing-schedule.js','fee-policy.js','quote-language.js','defaults.js','engine.js','app.js'];
 const parts=[];
 for(const file of files){
  const source=await readFile(path.join(root,file),'utf8');
@@ -16,3 +16,4 @@ const revision=createHash('sha256').update(bundle).update(css).digest('hex').sli
 const index=await readFile(path.join(root,'index.html'),'utf8');
 await writeFile(path.join(root,'index.html'),index.replace(/(app\.bundle\.js|styles\.css)\?v=[^"\s]+/g,`$1?v=${revision}`));
 console.log(`Generated app.bundle.js and cache revision ${revision}`);
+

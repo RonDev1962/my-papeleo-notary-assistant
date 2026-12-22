@@ -1,4 +1,5 @@
 import {isMoney,isPercentage,validateFeeSettings,serviceModes,isNotarialService,OTHER_ACT_BASES,TX_TAX_RATE_MAX} from './fee-policy.js';
+import {CATALOG_BY_ID,ADDON_LABELS} from './pricing-schedule.js';
 import {getQuoteLanguage,localizedText,localizedServiceName,bilingualFeeNotice} from './quote-language.js';
 export const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
 const cents=n=>Math.round(n*100);
@@ -21,7 +22,7 @@ function allocateDiscount(lines,percent){
  return {amount,eligibleSubtotal};
 }
 
-export function calculateQuote(input,s){
+function calculateLegacyQuote(input,s){
  const errors=validateFeeSettings(s),pending=[],warnings=[],warningMessages=[],lines=[];
  let deposit=null,taxPending=false,taxAmount=0,taxableBase=0,taxableBaseHundredths=0,taxRatePercent=null;
  let quoteType='estimate',apostilleDepositTarget=null,depositRequest=null,depositPaid=0,apostilleKnown=false;
@@ -278,7 +279,7 @@ export function calculateQuote(input,s){
  return finish();
 }
 
-export function quoteText(result,input,s){
+function legacyQuoteText(result,input,s){
  if(result.errors.length||result.pending.length||result.canCopy===false)return '';
  const language=getQuoteLanguage(input.quoteLanguage),t=(en,es)=>localizedText(language,en,es);
  const service=s.services.find(item=>item&&item.id===input.service),notarial=isNotarialService(service?.kind);
@@ -315,5 +316,197 @@ export function quoteText(result,input,s){
  if(result.warningMessages?.length)output.push('',...result.warningMessages.map(item=>t(item.en,item.es)));
  if(notarial)output.push('',t('This estimate uses expressly identified acts and certificates. Planned acts must actually be completed before notarial or online fees are earned. No hourly or platform fee is added.','Esta estimación utiliza actos y certificados expresamente identificados. Los actos previstos deben completarse para que se devenguen los honorarios por notarización o por servicio en línea. No se añaden cargos por hora ni por plataforma.'));
  output.push('',t('Travel, additional mileage and travel deposits are waived inside White Settlement city limits. Separately supplied document witnesses are billed only after the distinct service is reviewed and agreed. Printing and scanning are separate services. Policy event charges are not automatically added or stacked.','Se eximen los cargos de viaje, millaje adicional y depósitos de viaje dentro de los límites municipales de White Settlement. Los testigos de documentos proporcionados por separado solo se cobran después de revisar y acordar el servicio independiente. La impresión y el escaneo son servicios separados. Los cargos por eventos de políticas no se añaden ni se acumulan automáticamente.'),t('Actual notarial fees are excluded from sales tax. Only reviewed non-notarial tax is included; unresolved classifications or sourcing leave the estimate before tax.','Los honorarios por actos de notarización se excluyen del impuesto sobre ventas. Solo se incluye el impuesto revisado de otros cargos; las clasificaciones o la ubicación fiscal sin resolver dejan la estimación antes de impuestos.'),t('Request a signed, itemized bill before payment. This estimate or deposit request is not a payment receipt or notary journal.','Solicite una factura firmada y detallada antes del pago. Esta estimación o solicitud de depósito no es un recibo de pago ni un registro de actos de notarización.'),language==='es'?(s.policies.quoteEs||'La cotización completa se entregará antes de confirmar la cita.'):(s.policies.quote||''),'',language==='es'?(s.brand.signoffEs||'Gracias por su consideración.'):(s.brand.signoff||''),'',bilingualFeeNotice());
+ return output.join('\n');
+}
+
+
+const revenueCategories=['notarial','online'];
+const scheduleLine=(id,label,labelEs,amount,category='service',detail='',detailEs='')=>({id,label,labelEs,quantity:1,rate:amount,amount,grossAmount:amount,discountAmount:0,waiverAmount:0,netAmount:amount,detail,detailEs,category,subtype:id,defaultTaxClass:category==='service'?'not-calculated':'nontaxable',taxClass:category==='service'?'not-calculated':'nontaxable',discountEligible:category==='service'});
+function allocateNetDiscount(lines,amount){
+ const eligible=lines.filter(line=>line.discountEligible&&line.netAmount>0),total=eligible.reduce((sum,line)=>sum+line.netAmount,0);
+ if(!amount||!total)return;
+ const denominator=BigInt(total),shares=eligible.map((line,index)=>{const numerator=BigInt(line.netAmount)*BigInt(amount);return {line,index,value:Number(numerator/denominator),remainder:numerator%denominator};});
+ let remainder=amount-shares.reduce((sum,item)=>sum+item.value,0);
+ for(const item of [...shares].sort((a,b)=>a.remainder===b.remainder?(a.line.id<b.line.id?-1:a.line.id>b.line.id?1:a.index-b.index):(a.remainder>b.remainder?-1:1))){if(!remainder)break;item.value++;remainder--;}
+ for(const item of shares){item.line.discountAmount=item.value;item.line.netAmount-=item.value;}
+}
+
+/** Version 6 uses the supplied 2027 schedule, not a customer sales-tax calculator. */
+export function calculateQuote(input,s){
+ if(s?.version===5)return calculateLegacyQuote(input,s);
+ const raw=input||{},kind=Array.isArray(s?.services)?s.services.find(item=>item&&item.id===raw.service)?.kind:undefined;
+ // Keep the existing certificate validation and fee caps. Price catalog and travel
+ // separately so an included act, standard loan printing, or travel is never added twice.
+ const baseInput={...raw,travelZone:'white-settlement',distance:0,additionalMiles:null,mileageAmount:null,travelReviewed:false,
+  discountKind:'none',discountPercent:0,discountCode:'',discountReviewed:false,
+  taxTreatment:'exempt',taxNote:'Revenue reporting only; no customer tax calculated.',taxReviewed:true,taxClassifications:{},taxAmount:0,
+  estatePricing:'single',estateServiceAmount:null,packageAllocationReviewed:false,afterHours:false};
+ if(kind==='loan')baseInput.printingPages=0;
+ const item=typeof raw.catalogItem==='string'&&Object.hasOwn(CATALOG_BY_ID,raw.catalogItem)?CATALOG_BY_ID[raw.catalogItem]:null;
+ const configuredRate=item?s?.pricing?.rates?.[item.id]?.[raw.mode]:undefined;
+ const selectedRate=raw.catalogAmount==null?configuredRate:raw.catalogAmount;
+ if(kind==='apostille'&&item&&item.kind===kind&&isMoney(selectedRate))baseInput.serviceAmount=selectedRate;
+ const result=calculateLegacyQuote(baseInput,s);
+ result.warningMessages=(result.warningMessages||[]).filter(w=>!w.en.startsWith('Sales-tax exemption reviewed:'));
+ result.warnings=result.warningMessages.map(w=>w.en);
+ result.errors=result.errors.filter(message=>!message.startsWith('Actual apostille deposit received exceeds the calculated total.'));
+ result.lines=result.lines.filter(line=>!['tax','discount'].includes(line.category));
+ for(const line of result.lines){line.taxClass=revenueCategories.includes(line.category)?'nontaxable':'not-calculated';line.waiverAmount=0;line.discountAmount=0;line.netAmount=line.amount;
+  if(line.id==='service:printing'){line.detail='Charged per separately requested printed page. No customer tax is calculated by this assistant.';line.detailEs='Se cobra por página impresa solicitada por separado. Este asistente no calcula impuesto al cliente.';}
+  if(line.id==='service:scanning'){line.detail='Per separately requested assignment; includes a USB supplied by Papeleo Solutions LLC. No customer tax is calculated by this assistant.';line.detailEs='Por encargo solicitado por separado; incluye una memoria USB suministrada por Papeleo Solutions LLC. Este asistente no calcula impuesto al cliente.';}
+ }
+ result.taxPending=false;result.taxAmount=0;result.taxableBase=0;result.taxableBaseHundredths=0;result.taxRatePercent=null;
+ result.deposit=null;result.discountAmount=0;result.discountEligibleSubtotal=0;result.packageTarget=null;result.packageAllocated=null;result.packageRemaining=null;result.waivedNotarial=0;
+ const error=message=>result.errors.push(message),pending=message=>result.pending.push(message);
+ const warn=(en,es)=>{result.warnings.push(en);result.warningMessages.push({en,es});};
+ const add=(...args)=>{const line=scheduleLine(...args);result.lines.push(line);return line;};
+ const finish=()=>{
+  result.errors=[...new Set(result.errors)];result.pending=[...new Set(result.pending)];
+  result.grossSubtotal=result.lines.filter(line=>!['discount','waiver','tax'].includes(line.category)).reduce((sum,line)=>sum+line.amount,0);
+  result.subtotal=result.lines.reduce((sum,line)=>sum+line.amount,0);
+  result.total=result.quoteType==='deposit-request'?null:result.subtotal;
+  const sum=categories=>result.lines.filter(line=>categories.includes(line.category)).reduce((total,line)=>total+line.netAmount,0);
+  result.reporting={officialNotarial:sum(revenueCategories),ancillary:sum(['service']),reimbursements:sum(['reimbursement']),total:0,waivedNotarial:result.waivedNotarial};
+  result.reporting.total=result.reporting.officialNotarial+result.reporting.ancillary+result.reporting.reimbursements;
+  result.reporting.isEstimate=true;
+  result.balanceDue=result.apostilleDepositTarget!==null&&result.total!==null&&!result.errors.length&&!result.pending.length?Math.max(0,result.total-result.depositPaid):null;
+  result.refundDue=result.balanceDue!==null?Math.max(0,result.depositPaid-result.total):0;
+  result.canCopy=!result.errors.length&&!result.pending.length;
+  return result;
+ };
+ if(!input||!s||result.errors.length)return finish();
+ if(raw.afterHours!==undefined&&typeof raw.afterHours!=='boolean')error('After-hours selection must be true or false.');
+ if(raw.afterHours===true)error('After-hours service is not offered in the 2027 price schedule.');
+ if(raw.proBonoNotarial!==undefined&&typeof raw.proBonoNotarial!=='boolean')error('The pro-bono selection must be true or false.');
+ const needsCatalog=['loan','apostille','catalog'].includes(kind)||(kind==='estate'&&Boolean(raw.catalogItem));
+ if(needsCatalog){
+  if(!item||item.kind!==kind)pending('Choose a service from the 2027 price schedule for this quote.');
+  else{
+   const available=Object.hasOwn(item.rates,raw.mode)&&(item.rates[raw.mode]!==null||item.custom);
+   if(!available)error('The selected service is unavailable in this appointment mode. Traditional will-signing is not offered online.');
+   if(item.id==='estate_will'&&raw.estateType!=='will')pending('Review the Will with Self-Proving Affidavit scope and select the paper/in-person will category. Identify each actual authorized act; the title does not establish its certificate or oath structure.');
+   if(raw.catalogAmount!=null&&!isMoney(raw.catalogAmount))error('The manually agreed service price must be a nonnegative dollar amount with at most two decimals.');
+   if(selectedRate==null&&item.custom)pending('Enter an agreed custom quote for this language combination. No translation price has been assumed.');
+   else if(selectedRate!=null&&!isMoney(selectedRate))error('The selected catalog rate is invalid. Review Business Settings.');
+   const quantity=raw.catalogQuantity??1;
+   if(!Number.isInteger(quantity)||quantity<1||quantity>10000||(item.unit!=='page'&&quantity!==1))error(item.unit==='page'?'Enter a whole translation page count from 1 to 10,000.':'Quote one assignment at a time; the selected service is not priced per document.');
+   if(raw.catalogReviewed!==true)pending('Review the starting price, actual scope, document eligibility, and final agreed amount before completing the quote.');
+   if(available&&isMoney(selectedRate)&&Number.isInteger(quantity)&&quantity>0&&quantity<=10000){
+    if(item.inclusive){
+     result.packageTarget=cents(selectedRate);
+     const actTotal=result.lines.filter(line=>revenueCategories.includes(line.category)).reduce((sum,line)=>sum+line.amount,0);
+     const serviceAmount=raw.packageServiceAmount;
+     const description=typeof raw.packageServiceDescription==='string'?raw.packageServiceDescription:'',descriptionEs=typeof raw.packageServiceDescriptionEs==='string'?raw.packageServiceDescriptionEs:'';
+     if(!textField(raw.packageServiceDescription??'',2000)||!textField(raw.packageServiceDescriptionEs??'',2000))error('The separate-service description must be text of no more than 2,000 characters.');
+     if(serviceAmount!=null&&!isMoney(serviceAmount))error('The explicitly allocated separate-service amount must be a nonnegative dollar amount with at most two decimals.');
+     result.packageAllocated=actTotal+(isMoney(serviceAmount)?cents(serviceAmount):0);
+     result.packageRemaining=result.packageTarget-result.packageAllocated;
+     if(!result.lines.some(line=>revenueCategories.includes(line.category)))pending('Identify the actual notarial acts included in this service before allocating its price.');
+     if(serviceAmount==null||!String(description).trim()||raw.packageAllocationReviewed!==true)pending('Enter and review the genuine separate-service amount and description. The included notarial acts plus this allocation must equal the agreed service price; no remainder is charged automatically.');
+     else if(result.packageRemaining!==0)pending(`The inclusive price is ${money(result.packageTarget)}; its actual notarial fees and separately agreed services differ by ${money(result.packageRemaining)}. Reconcile the allocation before quoting.`);
+     else if(isMoney(serviceAmount)&&raw.catalogReviewed===true&&result.lines.some(line=>revenueCategories.includes(line.category))&&!result.pending.length&&!result.errors.length)add('catalog:service',item.label+' — separate service',item.labelEs+' — servicio independiente',cents(serviceAmount),'service',`Agreed scope: ${description.trim()}. Actual notarial fees are itemized separately within the same inclusive price. No legal advice or drafting.`,`Alcance acordado: ${(descriptionEs||description).trim()}. Los actos de notarización se detallan dentro del mismo precio inclusivo. No incluye asesoría legal ni redacción.`);
+    }else if(kind==='catalog'){
+     const line=add('catalog:service',item.label,item.labelEs,cents(selectedRate)*quantity,'service',item.unit==='page'?'Certified translation through third-party professionals, priced per page.':'Starting service price reviewed for this assignment.',item.unit==='page'?'Traducción certificada por profesionales externos, por página.':'Precio inicial revisado para este encargo.');
+     line.quantity=quantity;line.rate=cents(selectedRate);
+    }else if(kind==='apostille'){
+     const line=result.lines.find(line=>line.id==='apostille:facilitation');if(line){line.label=item.label;line.labelEs=item.labelEs;}
+    }
+   }
+  }
+ }
+ if(kind==='loan'){
+  if((raw.printingPages??0)>0)pending('Standard loan-package printing and the borrower copy are included. Remove separate printing pages; use the reviewed oversized-package add-on when applicable.');
+  warn('Loan signing includes coordination, signing-instruction review, standard package and borrower-copy printing, eligible notarial acts, completion review, standard mobile drop-off, and mobile travel within 25 miles. Online service requires lender, title company and platform acceptance. No legal or financial interpretation is provided.','La firma de préstamo incluye coordinación, revisión de instrucciones, impresión estándar y copia del prestatario, actos elegibles, revisión de firmas, entrega móvil estándar y viaje móvil dentro de 25 millas. El servicio en línea requiere aceptación del prestamista, compañía de títulos y plataforma. No se ofrece interpretación legal ni financiera.');
+ }
+ if(kind==='estate')warn('Estate documents must be prepared by the client or attorney. Online packages cover eligible documents only and exclude traditional Texas will-signing. Document selection, drafting, legal advice and legal-sufficiency review are not included.','Los documentos patrimoniales deben ser preparados por el cliente o su abogado. Los paquetes en línea abarcan solo documentos elegibles y excluyen la firma tradicional de testamentos de Texas. No se incluye selección, redacción, asesoría legal ni revisión de suficiencia jurídica.');
+ if(kind==='apostille')warn('Starting coordination price only. Authorized government fees, records, translation, courier and embassy expenses are itemized separately. Priority and express service concern coordination and transport, not guaranteed government processing. Agencies issue apostilles; acceptance is not guaranteed. Additional expenses need client consent. Any overpayment is refunded and the final balance is due before delivery.','Precio inicial de coordinación. Las tasas gubernamentales, registros, traducción, mensajería y gastos de embajada autorizados se detallan por separado. El servicio prioritario o exprés se refiere a coordinación y transporte, sin garantizar plazos gubernamentales. Las autoridades emiten apostillas; no se garantiza aceptación. Los gastos adicionales requieren consentimiento. Se reembolsa cualquier pago excedente y el saldo vence antes de la entrega.');
+ const addons=raw.addons??{};
+ if(!addons||typeof addons!=='object'||Array.isArray(addons))error('Choose valid mobile add-ons.');
+ else{
+  for(const key of ['rush','holiday','oversized'])if(addons[key]!==undefined&&typeof addons[key]!=='boolean')error('Mobile add-on selections must be true or false.');
+  if(addons.scanbacks!==undefined&&!['none','standard','extensive'].includes(addons.scanbacks))error('Choose one scanback tier: none, up to 50 pages, or 51+ pages.');
+  const selected=['rush','holiday','oversized'].filter(key=>addons[key]===true);
+  if(['standard','extensive'].includes(addons.scanbacks))selected.push('scanbacks_'+addons.scanbacks);
+  if(['standard','extensive'].includes(addons.scanbacks)&&(raw.scanningAssignments??0)>0)pending('Scanbacks and a separate scanning assignment may duplicate the same work. Remove the separate scanning quantity or the scanback add-on before quoting.');
+  if(selected.length&&raw.mode!=='mobile')error('The listed add-ons apply to mobile appointments only.');
+  else if(selected.length&&!result.lines.some(line=>['service','notarial','online'].includes(line.category)))pending('Identify and price the main service before adding optional mobile services.');
+  else for(const key of selected){const rate=s.pricing?.addons?.[key],labels=ADDON_LABELS[key];if(!isMoney(rate))error('Review the mobile add-on rates in Business Settings.');else add('addon:'+key,labels[0],labels[1],cents(rate),'service','Separate optional service selected for this quote.','Servicio opcional independiente seleccionado para esta cotización.');}
+ }
+ const travels=['mobile','ipen'].includes(raw.mode),hasWork=result.lines.some(line=>['service','notarial','online'].includes(line.category));
+ if(travels){
+  if(!['white-settlement','outside'].includes(raw.travelZone))pending('Select whether the appointment is inside White Settlement city limits or outside.');
+  else if(raw.travelZone==='outside'){
+   const distance=raw.distance,included=kind==='loan'?25:s.fees.includedRadius;
+   if(!Number.isFinite(distance)||distance<0||distance>5000)error('Enter a valid one-way dispatch distance in miles.');
+   else if(distance>s.fees.maxRadius)pending(`The one-way distance exceeds the ${s.fees.maxRadius}-mile maximum. No travel fee has been added; review service availability separately.`);
+   else if(hasWork&&distance>included){
+    if(!['one-way','round-trip'].includes(raw.travelDirection))pending('Choose one-way or round-trip travel billing explicitly; round-trip pricing applies only when agreed.');
+    if(raw.mileageAmount!=null&&!isMoney(raw.mileageAmount))error('The manually agreed travel amount must be nonnegative dollars with at most two decimals.');
+    const billableMiles=Math.max(0,distance-included)*(raw.travelDirection==='round-trip'?2:1);
+    const amount=raw.mileageAmount==null?mileageAmount(billableMiles,s.fees.mileage):raw.mileageAmount;
+    if(!isMoney(amount))error('The calculated travel amount is outside the supported dollar range. Review the mileage rate and distance before quoting.');
+    if(raw.travelReviewed!==true)pending('Review and agree the itemized travel amount and billing direction with the client.');
+    else if(['one-way','round-trip'].includes(raw.travelDirection)&&isMoney(amount))add('service:travel',raw.mileageAmount==null?'Agreed travel mileage':'Manually agreed travel amount',raw.mileageAmount==null?'Millaje de viaje acordado':'Importe de viaje acordado manualmente',cents(amount),'service',`${distance} one-way miles; ${included} included miles each billed direction. ${raw.travelDirection}; ${billableMiles} billable miles at ${money(cents(s.fees.mileage))}/mile.${raw.mileageAmount!=null?' Manual amount replaces the calculated mileage charge.':''}`,`${distance} millas de ida; ${included} millas incluidas en cada dirección facturada. ${raw.travelDirection==='round-trip'?'Ida y vuelta':'Solo ida'}; ${billableMiles} millas facturables a ${money(cents(s.fees.mileage))}/milla.${raw.mileageAmount!=null?' El importe manual reemplaza el cálculo del millaje.':''}`);
+   }else if(hasWork&&raw.mileageAmount>0)error('No additional travel is charged within the included distance. Remove the manual travel amount.');
+  }
+ }
+ if(raw.proBonoNotarial===true){
+  for(const line of result.lines.filter(line=>revenueCategories.includes(line.category))){line.waiverAmount=line.amount;line.netAmount=0;line.discountEligible=false;result.waivedNotarial+=line.amount;}
+  if(result.waivedNotarial)add('waiver:notarial','Pro-bono waiver of official notarial fees','Exención pro bono de honorarios oficiales de notarización',-result.waivedNotarial,'waiver','Official act and online-notarization fees waived. Separately agreed services remain itemized. No charitable deduction is claimed.','Se eximen los actos oficiales y cargos por notarización en línea. Los servicios independientes siguen detallados. No se declara una deducción caritativa.');
+ }
+ const discountCode=typeof raw.discountCode==='string'?raw.discountCode:'';
+ const discountKind=raw.discountKind??'none',discountMethod=raw.discountMethod??'percent',discountNames={aa_employee:['AA employee discount','Descuento para empleado de AA'],aa_retiree:['AA retiree discount','Descuento para jubilado de AA'],aarp:['AARP discount','Descuento AARP'],senior:['Senior 65+ discount','Descuento para personas de 65 años o más'],hardship:['Discretionary hardship discount','Descuento discrecional por dificultad económica'],code:['Reviewed code discount','Descuento con código verificado']};
+ result.discountEligibleSubtotal=result.lines.filter(line=>line.discountEligible).reduce((sum,line)=>sum+line.netAmount,0);
+ if(discountKind!=='none'){
+  if(!Object.hasOwn(discountNames,discountKind))error('Choose an available discount category.');
+  if(!['percent','amount'].includes(discountMethod))error('Choose a dollar amount or percentage for the discount.');
+  if(discountMethod==='percent'&&!isPercentage(raw.discountPercent??0))error('The discretionary discount must be a percentage from 0 to 100.');
+  if(discountMethod==='amount'&&!isMoney(raw.discountAmount))error('The discretionary discount must be a nonnegative dollar amount with at most two decimals.');
+  if(!textField(raw.discountCode??'',100))error('Discount code must be text of no more than 100 characters.');
+  if(raw.discountReviewed!==true||(discountKind==='code'&&!discountCode.trim()))pending('Confirm the owner-approved discount amount and eligibility or code before applying it.');
+  else if(Object.hasOwn(discountNames,discountKind)&&['percent','amount'].includes(discountMethod)&&((discountMethod==='percent'&&isPercentage(raw.discountPercent??0))||(discountMethod==='amount'&&isMoney(raw.discountAmount)))){
+   const amount=discountMethod==='amount'?cents(raw.discountAmount):roundRatio(BigInt(result.discountEligibleSubtotal)*BigInt(Math.round((raw.discountPercent??0)*1000)),100000n);
+   if(amount>result.discountEligibleSubtotal)error('The discount cannot exceed eligible charges remaining after the pro-bono waiver. Reimbursements and deposits are excluded.');
+   else if(amount>0){
+    allocateNetDiscount(result.lines,amount);result.discountAmount=amount;
+    const labels=discountNames[discountKind],description=discountMethod==='amount'?`${money(amount)} owner-approved discount`:`${raw.discountPercent}% owner-approved discount`;
+    add('discount',labels[0],labels[1],-amount,'discount',`${description}, allocated proportionally across eligible remaining fees. Reimbursements, deposits and waived acts are excluded.${discountKind==='code'?' Reviewed code: '+discountCode.trim()+'.':''}`,`${discountMethod==='amount'?money(amount):raw.discountPercent+'%'} de descuento autorizado, distribuido proporcionalmente entre los cargos elegibles restantes. Se excluyen reembolsos, depósitos y actos exentos.${discountKind==='code'?' Código verificado: '+discountCode.trim()+'.':''}`);
+   }
+  }
+ }
+ // Recalculate apostille credits after waivers and discounts; an excess payment is
+ // refundable, never negative revenue or a second charge to the client.
+ result.errors=result.errors.filter(message=>!message.startsWith('Actual apostille deposit received exceeds the calculated total.'));
+ if(result.apostilleDepositTarget!==null&&result.quoteType!=='deposit-request')result.depositRequest=Math.max(0,Math.min(result.apostilleDepositTarget,result.lines.reduce((sum,line)=>sum+line.amount,0))-result.depositPaid);
+ warn('No customer tax is automatically added. For bookkeeping, official notarial fees and other revenue are separated after discounts. Official notarial fees are generally exempt from self-employment tax, not federal income tax. Travel, add-ons and other services may be subject to self-employment tax. Verify the actual tax treatment with your tax professional. This estimate is not a record of earned or received income.','No se añade automáticamente impuesto al cliente. Para la contabilidad, los honorarios oficiales y otros ingresos se separan después de descuentos. Los honorarios oficiales generalmente están exentos del impuesto sobre trabajo por cuenta propia, no del impuesto federal sobre la renta. Los viajes, extras y otros servicios pueden estar sujetos al impuesto sobre trabajo por cuenta propia. Verifique el tratamiento real con su profesional tributario. Esta estimación no registra ingresos devengados ni recibidos.');
+ return finish();
+}
+
+export function quoteText(result,input,s){
+ if(s?.version===5)return legacyQuoteText(result,input,s);
+ if(result.errors.length||result.pending.length||!result.canCopy)return '';
+ const language=getQuoteLanguage(input.quoteLanguage),t=(en,es)=>localizedText(language,en,es);
+ const service=s.services.find(item=>item.id===input.service),item=Object.hasOwn(CATALOG_BY_ID,input.catalogItem)?CATALOG_BY_ID[input.catalogItem]:null;
+ const title=result.quoteType==='deposit-request'?t('APOSTILLE DEPOSIT REQUEST — FINAL TOTAL NOT SET','SOLICITUD DE DEPÓSITO PARA APOSTILLA — TOTAL FINAL PENDIENTE'):t('ESTIMATE — NOT A RECEIPT OR RECORD OF PAYMENT','ESTIMACIÓN — NO ES RECIBO NI CONSTANCIA DE PAGO');
+ const output=[s.brand.name,title,`${localizedServiceName(service,language)}${item?' | '+t(item.label,item.labelEs):''}`,t(`Appointment mode: ${input.mode}`,`Modalidad: ${{mobile:'móvil',online:'en línea',office:'oficina',ipen:'electrónica presencial'}[input.mode]||input.mode}`),[s.brand.phone,s.brand.email].filter(Boolean).join(' | '),''];
+ for(const line of result.lines){
+  output.push(`${t(line.label,line.labelEs||line.label)}: ${line.quantity} x ${money(line.rate)} = ${money(line.amount)}`);
+  const detail=t(line.detail,line.detailEs||line.detail);if(detail)output.push('  '+detail);
+  if(line.waiverAmount>0)output.push(`  ${t('Pro-bono waiver','Exención pro bono')}: ${money(line.waiverAmount)}; ${t('net fee','cargo neto')}: ${money(line.netAmount)}.`);
+  if(line.discountAmount>0)output.push(`  ${t('Allocated discount','Descuento asignado')}: ${money(line.discountAmount)}; ${t('net fee','cargo neto')}: ${money(line.netAmount)}.`);
+ }
+ if(result.packageTarget!==null)output.push('',`${t('Agreed inclusive service price before separate extras, waivers and discounts','Precio inclusivo acordado antes de extras, exenciones y descuentos')}: ${money(result.packageTarget)}.`,t('The actual notarial acts and explicitly agreed separate service are included once in this price.','Los actos oficiales y el servicio independiente acordado se incluyen una sola vez en este precio.'));
+ if(result.quoteType==='deposit-request')output.push('',`${t('Initial apostille deposit requested','Depósito inicial de apostilla solicitado')}: ${money(result.depositRequest)}.`,t('Actual transaction expenses and the full final price remain subject to review. No final total or balance is stated.','Los gastos reales y el precio final completo siguen pendientes de revisión. No se indica un total final ni un saldo.'));
+ else output.push('',`${t('Estimated total','Total estimado')}: ${money(result.total)}.`);
+ if(result.apostilleDepositTarget!==null){
+  output.push(`${t('Actual deposit received, credited once','Depósito recibido, acreditado una vez')}: ${money(result.depositPaid)}.`);
+  if(result.balanceDue!==null)output.push(`${t('Remaining balance, due before delivery','Saldo restante, pagadero antes de la entrega')}: ${money(result.balanceDue)}.`);
+  if(result.refundDue>0)output.push(`${t('Overpayment to refund','Pago excedente a reembolsar')}: ${money(result.refundDue)}.`);
+ }
+ output.push('',t('No customer tax has been added by this assistant.','Este asistente no ha añadido impuesto al cliente.'));
+ // Revenue reporting stays in the owner-facing summary; the client quote remains concise.
+ const bookkeeping='No customer tax is automatically added.';
+ output.push(...result.warningMessages.filter(message=>!message.en.startsWith(bookkeeping)).map(message=>t(message.en,message.es)));
+ output.push('',t('Travel is waived inside White Settlement city limits. Otherwise travel is quoted explicitly at the agreed one-way or round-trip basis, within the 40-mile one-way service limit. Official acts are charged only when performed. Quotes require verification of current Texas law and the actual documents.','Se exime el viaje dentro de los límites municipales de White Settlement. En otros casos se cotiza explícitamente la ida o ida y vuelta acordada, dentro del límite de servicio de 40 millas de ida. Los actos oficiales solo se cobran cuando se realizan. Las cotizaciones requieren verificar la ley vigente de Texas y los documentos reales.'),language==='es'?(s.policies.quoteEs||'La cotización completa se entregará antes de confirmar la cita.'):(s.policies.quote||''),'',language==='es'?(s.brand.signoffEs||'Gracias por su consideración.'):(s.brand.signoff||''),'',bilingualFeeNotice());
  return output.join('\n');
 }

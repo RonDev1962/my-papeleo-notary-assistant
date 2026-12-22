@@ -1,6 +1,7 @@
+// Legacy v5 compatibility regression; current v6 behavior is covered in pricing-2027.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,migrateSettings} from '../defaults.js';
+import {defaults,migrateSettings} from './fixtures/v5-defaults.js';
 import {calculateQuote,quoteText} from '../engine.js';
 import {OTHER_FEE_BASES,validateFeeSettings,serviceModes} from '../fee-policy.js';
 import {ENGLISH_NOTICE,SPANISH_NOTICE,TEXAS_FEE_SCHEDULE} from '../quote-language.js';
@@ -63,3 +64,4 @@ test('E45 Tax-pending apostille payments never state a final or negative balance
 test('E46 Large valid amounts retain exact discount and tax arithmetic',()=>{const s=settings();s.fees.printing=100000;const r=calculateQuote(docService({printingPages:10000,discountKind:'aa_employee',discountPercent:33.333,discountReviewed:true}),s);ok(r,72167027500);assert.equal(r.grossSubtotal,100000000000);assert.equal(r.discountAmount,33333000000);assert.equal(r.taxAmount,5500027500);});
 test('E47 Explicit pending-review tax choice overrides a suggested classification',()=>{const r=calculateQuote(docService({printingPages:1,taxClassifications:{'service:printing':'review'}}),defaults);ok(r,150);assert.equal(r.taxPending,true);assert.equal(r.taxAmount,0);assert.equal(r.taxableBase,null);assert.equal(r.lines.find(l=>l.id==='service:printing').taxClass,'review');});
 test('E48 Cleared tax rate stays invalid while absent legacy rate uses preset and zero remains zero',()=>{const cleared=docService({printingPages:1,taxRatePercent:null}),r=calculateQuote(cleared,defaults);assert.ok(r.errors.some(error=>error.includes('sales-tax percentage')));assert.equal(r.taxAmount,0);assert.equal(r.canCopy,false);assert.equal(quoteText(r,cleared,defaults),'');const legacy=docService({printingPages:1});delete legacy.taxRatePercent;const preset=calculateQuote(legacy,defaults);ok(preset,162);assert.equal(preset.taxRatePercent,8.25);assert.equal(preset.taxAmount,12);const zero=calculateQuote(docService({printingPages:1,taxRatePercent:0}),defaults);ok(zero,150);assert.equal(zero.taxRatePercent,0);assert.equal(zero.taxAmount,0);});
+
